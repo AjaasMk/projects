@@ -81,9 +81,15 @@ uv sync
 **WebRTC (default)** — opens a local server and a browser test client:
 
 ```bash
-uv run python main.py
+./run.sh
 # or explicitly:
-uv run python main.py -t webrtc
+./run.sh -t webrtc
+```
+
+```powershell
+.\run.ps1
+# or explicitly:
+.\run.ps1 -t webrtc
 ```
 
 Open **http://localhost:7860/client** (the runner prints the URL).
@@ -91,8 +97,10 @@ Open **http://localhost:7860/client** (the runner prints the URL).
 **Daily** — bot joins a Daily room (set `DAILY_API_KEY` first):
 
 ```bash
-uv run python main.py -t daily
+./run.sh -t daily
 ```
+
+> `run.sh` / `run.ps1` wrap `uv run python main.py` and set `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` — on Windows, Python's stdout defaults to the console's legacy codepage (`cp1252`), which crashes on the Unicode box-drawing characters in Pipecat's startup banner. Run `uv run python main.py` directly only if you've set those env vars yourself.
 
 ## Try it
 
