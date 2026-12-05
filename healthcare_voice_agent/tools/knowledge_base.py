@@ -3,9 +3,12 @@
 import json
 from pathlib import Path
 
+from langfuse import observe
+
 _FAQ_FILE = Path(__file__).resolve().parent.parent / "data" / "faq.json"
 
 
+@observe()
 def lookup_faq(query: str) -> dict[str, str]:
     faq = json.loads(_FAQ_FILE.read_text())
     q = query.lower()

@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from langfuse import observe
 from loguru import logger
 
 _DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "slots.json"
@@ -18,6 +19,7 @@ def _save(state: dict[str, Any]) -> None:
     _DATA_FILE.write_text(json.dumps(state, indent=2))
 
 
+@observe()
 def check_availability(date: str | None = None, doctor: str | None = None) -> list[dict[str, Any]]:
     state = _load()
     slots = state["available_slots"]
@@ -28,6 +30,7 @@ def check_availability(date: str | None = None, doctor: str | None = None) -> li
     return slots
 
 
+@observe()
 def book_appointment(slot_id: str, patient_name: str, phone: str) -> dict[str, Any]:
     state = _load()
     slot = next((s for s in state["available_slots"] if s["id"] == slot_id), None)

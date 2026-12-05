@@ -5,6 +5,7 @@ On escalation, swaps the TTS voice and injects a Supervisor system prompt mid-se
 """
 
 import os
+import uuid
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -14,7 +15,7 @@ from pipecat.adapters.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import LLMRunFrame, TTSUpdateSettingsFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
-from pipecat.pipeline.task import PipelineTask
+from pipecat.pipeline.task import PipelineParams, PipelineTask
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import (
     LLMContextAggregatorPair,
@@ -37,6 +38,7 @@ from personalities import (
 from tools.appointments import book_appointment, check_availability
 from tools.escalation import escalate_to_human
 from tools.knowledge_base import lookup_faq
+from tracing import configure_tracing, flush_tracing, session_scope
 
 load_dotenv(override=True)
 
@@ -121,108 +123,114 @@ def _daily_params(runner_args: RunnerArguments) -> DailyParams:
 
 
 async def bot(runner_args: RunnerArguments):
-    transport = await create_transport(
-        runner_args,
-        {
-            "daily": lambda: _daily_params(runner_args),
-            "webrtc": lambda: TransportParams(
-                audio_in_enabled=True, audio_out_enabled=True
-            ),
-        },
-    )
+    tracing_status = configure_tracing()
+    logger.info(f"Tracing: {tracing_status.detail}")
+    call_session_id = str(uuid.uuid4())
 
-    stt = CartesiaSTTService(
-        api_key=os.getenv("CARTESIA_API_KEY"),
-        settings=CartesiaSTTService.Settings(model="ink-whisper", language="en"),
-    )
-
-    tts = CartesiaTTSService(
-        api_key=os.getenv("CARTESIA_API_KEY"),
-        settings=CartesiaTTSService.Settings(voice=FRONT_DESK_VOICE),
-    )
-
-    llm = AnthropicLLMService(
-        api_key=os.getenv("ANTHROPIC_API_KEY"),
-        settings=AnthropicLLMService.Settings(model="claude-haiku-5-5"),
-    )
-
-    messages = [{"role": "system", "content": FRONT_DESK_PROMPT}]
-    context = LLMContext(messages=messages, tools=TOOLS)
-    context_aggregator = LLMContextAggregatorPair(context)
-
-    # ---------- Tool handlers ----------
-
-    async def handle_check_availability(params: FunctionCallParams):
-        slots = check_availability(
-            date=params.arguments.get("date"),
-            doctor=params.arguments.get("doctor"),
-        )
-        await params.result_callback({"slots": slots})
-
-    async def handle_book_appointment(params: FunctionCallParams):
-        result = book_appointment(
-            slot_id=params.arguments["slot_id"],
-            patient_name=params.arguments["patient_name"],
-            phone=params.arguments["phone"],
-        )
-        await params.result_callback(result)
-
-    async def handle_lookup_faq(params: FunctionCallParams):
-        await params.result_callback(lookup_faq(params.arguments["query"]))
-
-    async def handle_escalate(params: FunctionCallParams):
-        result = escalate_to_human(
-            reason=params.arguments["reason"],
-            urgency=params.arguments.get("urgency", "normal"),
-            summary=params.arguments.get("summary", ""),
-        )
-        # Switch personality: new voice + supervisor system prompt for the next turn.
-        logger.info("Switching personality to Supervisor")
-        await tts.push_frame(
-            TTSUpdateSettingsFrame(
-                settings=CartesiaTTSService.Settings(voice=SUPERVISOR_VOICE)
-            )
-        )
-        messages.append({"role": "system", "content": SUPERVISOR_PROMPT})
-        await params.result_callback(result)
-
-    llm.register_function("check_availability", handle_check_availability)
-    llm.register_function("book_appointment", handle_book_appointment)
-    llm.register_function("lookup_faq", handle_lookup_faq)
-    llm.register_function("escalate_to_human", handle_escalate)
-
-    pipeline = Pipeline(
-        [
-            transport.input(),
-            stt,
-            context_aggregator.user(),
-            llm,
-            tts,
-            transport.output(),
-            context_aggregator.assistant(),
-        ]
-    )
-
-    task = PipelineTask(pipeline)
-
-    @transport.event_handler("on_client_connected")
-    async def on_client_connected(transport, client):
-        logger.info("Caller connected")
-        messages.append(
+    with session_scope(call_session_id, enabled=tracing_status.enabled):
+        transport = await create_transport(
+            runner_args,
             {
-                "role": "system",
-                "content": "Greet the caller as Aria from Wellness Clinic and ask how you can help.",
-            }
+                "daily": lambda: _daily_params(runner_args),
+                "webrtc": lambda: TransportParams(
+                    audio_in_enabled=True, audio_out_enabled=True
+                ),
+            },
         )
-        await task.queue_frames([LLMRunFrame()])
 
-    @transport.event_handler("on_client_disconnected")
-    async def on_client_disconnected(transport, client):
-        logger.info("Caller disconnected")
-        await task.cancel()
+        stt = CartesiaSTTService(
+            api_key=os.getenv("CARTESIA_API_KEY"),
+            settings=CartesiaSTTService.Settings(model="ink-whisper", language="en"),
+        )
 
-    runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
-    await runner.run(task)
+        tts = CartesiaTTSService(
+            api_key=os.getenv("CARTESIA_API_KEY"),
+            settings=CartesiaTTSService.Settings(voice=FRONT_DESK_VOICE),
+        )
+
+        llm = AnthropicLLMService(
+            api_key=os.getenv("ANTHROPIC_API_KEY"),
+            settings=AnthropicLLMService.Settings(model="claude-haiku-5-5"),
+        )
+
+        messages = [{"role": "system", "content": FRONT_DESK_PROMPT}]
+        context = LLMContext(messages=messages, tools=TOOLS)
+        context_aggregator = LLMContextAggregatorPair(context)
+
+        async def handle_check_availability(params: FunctionCallParams):
+            slots = check_availability(
+                date=params.arguments.get("date"),
+                doctor=params.arguments.get("doctor"),
+            )
+            await params.result_callback({"slots": slots})
+
+        async def handle_book_appointment(params: FunctionCallParams):
+            result = book_appointment(
+                slot_id=params.arguments["slot_id"],
+                patient_name=params.arguments["patient_name"],
+                phone=params.arguments["phone"],
+            )
+            await params.result_callback(result)
+
+        async def handle_lookup_faq(params: FunctionCallParams):
+            await params.result_callback(lookup_faq(params.arguments["query"]))
+
+        async def handle_escalate(params: FunctionCallParams):
+            result = escalate_to_human(
+                reason=params.arguments["reason"],
+                urgency=params.arguments.get("urgency", "normal"),
+                summary=params.arguments.get("summary", ""),
+            )
+            logger.info("Switching personality to Supervisor")
+            await tts.push_frame(
+                TTSUpdateSettingsFrame(
+                    settings=CartesiaTTSService.Settings(voice=SUPERVISOR_VOICE)
+                )
+            )
+            messages.append({"role": "system", "content": SUPERVISOR_PROMPT})
+            await params.result_callback(result)
+
+        llm.register_function("check_availability", handle_check_availability)
+        llm.register_function("book_appointment", handle_book_appointment)
+        llm.register_function("lookup_faq", handle_lookup_faq)
+        llm.register_function("escalate_to_human", handle_escalate)
+
+        pipeline = Pipeline(
+            [
+                transport.input(),
+                stt,
+                context_aggregator.user(),
+                llm,
+                tts,
+                transport.output(),
+                context_aggregator.assistant(),
+            ]
+        )
+
+        task = PipelineTask(
+            pipeline,
+            params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
+        )
+
+        @transport.event_handler("on_client_connected")
+        async def on_client_connected(transport, client):
+            logger.info("Caller connected")
+            messages.append(
+                {
+                    "role": "system",
+                    "content": "Greet the caller as Aria from Wellness Clinic and ask how you can help.",
+                }
+            )
+            await task.queue_frames([LLMRunFrame()])
+
+        @transport.event_handler("on_client_disconnected")
+        async def on_client_disconnected(transport, client):
+            logger.info("Caller disconnected")
+            flush_tracing()
+            await task.cancel()
+
+        runner = PipelineRunner(handle_sigint=runner_args.handle_sigint)
+        await runner.run(task)
 
 
 if __name__ == "__main__":

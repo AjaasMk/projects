@@ -2,9 +2,11 @@
 
 from datetime import datetime
 
+from langfuse import observe
 from loguru import logger
 
 
+@observe()
 def escalate_to_human(reason: str, urgency: str = "normal", summary: str = "") -> dict[str, str]:
     ticket = f"ESC-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
     logger.warning(

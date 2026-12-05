@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { background: radial-gradient(circle at 50% 30%, #161616, #060606 70%); width: 800px; height: 560px; color: #eee; }
+
+  .topbar { text-align: center; padding: 26px 0 6px; }
+  .clinic { color: #cfcfcf; font-size: 14px; font-weight: 600; letter-spacing: 0.3px; }
+  .timer { color: #6f6f6f; font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  .stage { display: flex; justify-content: center; align-items: flex-start; gap: 90px; margin-top: 70px; }
+  .person { text-align: center; }
+
+  .avatar {
+    width: 128px; height: 128px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 44px; font-weight: 700; color: #fff;
+    border: 3px solid #262626;
+  }
+  .avatar.assistant { background: linear-gradient(145deg, #6a4fd0, #4a33a8); }
+  .avatar.user { background: linear-gradient(145deg, #2e6fd6, #1f4fa8); }
+
+  .person.active .avatar {
+    border-color: #3ddc84;
+    box-shadow: 0 0 0 6px rgba(61,220,132,0.15), 0 0 28px rgba(61,220,132,0.45);
+    transform: scale(1.08);
+  }
+  .person:not(.active) { opacity: 0.45; }
+  .person:not(.active) .avatar { filter: grayscale(35%); }
+
+  .name { margin-top: 14px; font-size: 15px; font-weight: 600; color: #ccc; }
+  .role { font-size: 12px; color: #777; margin-top: 2px; }
+  .person.active .name { color: #fff; }
+
+  .wave { display: flex; gap: 3px; justify-content: center; margin-top: 10px; height: 14px; visibility: hidden; }
+  .wave span { width: 3px; background: #3ddc84; border-radius: 2px; animation: bounce 0.9s infinite ease-in-out; }
+  .wave span:nth-child(2) { animation-delay: 0.15s; }
+  .wave span:nth-child(3) { animation-delay: 0.3s; }
+  .person.active .wave { visibility: visible; }
+  @keyframes bounce { 0%,100% { height: 4px; } 50% { height: 14px; } }
+
+  .thinking-text { font-size: 12px; color: #888; font-style: italic; margin-top: 10px; visibility: hidden; }
+  .person.thinking .thinking-text { visibility: visible; }
+  .person.thinking .wave { visibility: hidden; }
+
+  .caption-wrap { margin-top: 80px; padding: 0 90px; text-align: center; min-height: 110px; }
+  .caption {
+    font-size: 22px; line-height: 1.5; color: #f3f3f3; font-weight: 500;
+  }
+
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="clinic">Wellness Clinic — Live Call</div>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+
+  <div class="stage">
+    <div class="person" id="assistant">
+      <div class="avatar assistant">A</div>
+      <div class="name">Aria</div>
+      <div class="role">Front Desk AI</div>
+      <div class="wave"><span></span><span></span><span></span></div>
+      <div class="thinking-text">checking records…</div>
+    </div>
+    <div class="person" id="user">
+      <div class="avatar user">Y</div>
+      <div class="name">You</div>
+      <div class="role">Caller</div>
+      <div class="wave"><span></span><span></span><span></span></div>
+      <div class="thinking-text">&nbsp;</div>
+    </div>
+  </div>
+
+  <div class="caption-wrap">
+    <div class="caption" id="caption">Call connected.</div>
+  </div>
+
+<script>
+  const turns = [
+    { who: null, state: null, text: "Call connected.", time: "00:00" },
+    { who: "user", state: "speaking", text: "Hey, quick question before I book — do you guys take Cigna?", time: "00:04" },
+    { who: "assistant", state: "thinking", text: "", time: "00:05" },
+    { who: "assistant", state: "speaking", text: "Yes, we accept Cigna along with most major insurance plans.", time: "00:07" },
+    { who: "user", state: "speaking", text: "Oh perfect. Can I grab something with Dr. Chen this week? Preferably afternoon", time: "00:14" },
+    { who: "assistant", state: "thinking", text: "", time: "00:15" },
+    { who: "assistant", state: "speaking", text: "Dr. Chen has an opening Thursday at 2:30 PM, or Friday at 3:00 PM. Either work?", time: "00:17" },
+    { who: "user", state: "speaking", text: "Thursday 2:30 is perfect", time: "00:24" },
+    { who: "assistant", state: "speaking", text: "Great — I just need your name and a callback number.", time: "00:25" },
+    { who: "user", state: "speaking", text: "It's Maria Thompson, 555-209-7741", time: "00:33" },
+    { who: "assistant", state: "thinking", text: "", time: "00:34" },
+    { who: "assistant", state: "speaking", text: "You're all set, Maria — Thursday at 2:30 with Dr. Chen. Confirmation 8F239C1.", time: "00:36" },
+    { who: "user", state: "speaking", text: "That's it, thank you!", time: "00:44" },
+    { who: "assistant", state: "speaking", text: "Of course! Take care, and we'll see you Thursday.", time: "00:45" },
+  ];
+
+  function setTurn(i) {
+    const t = turns[i];
+    document.getElementById("timer").textContent = t.time;
+    document.getElementById("caption").textContent = t.text || "…";
+
+    const a = document.getElementById("assistant");
+    const u = document.getElementById("user");
+    a.classList.remove("active", "thinking");
+    u.classList.remove("active", "thinking");
+
+    if (t.who === "assistant") {
+      a.classList.add("active");
+      if (t.state === "thinking") a.classList.add("thinking");
+    } else if (t.who === "user") {
+      u.classList.add("active");
+    }
+  }
+  window.setTurn = setTurn;
+  window.turnCount = turns.length;
+</script>
+</body>
+</html>
