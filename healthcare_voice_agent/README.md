@@ -4,6 +4,8 @@
 
 The agent handles patient appointment booking, answers FAQ on insurance, billing, and clinic hours, and escalates emergencies or complaints to a "Supervisor" personality (different voice + system prompt) — all on a single Pipecat pipeline.
 
+![Demo call](assets/demo-call.gif)
+
 ## Features
 
 - **Streaming voice loop** — Cartesia `ink-whisper` STT and `sonic-3` TTS with Anthropic `claude-haiku-5-5`
