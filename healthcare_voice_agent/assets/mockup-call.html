@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  html, body { overflow: hidden; }
   body { background: radial-gradient(circle at 50% 30%, #161616, #060606 70%); width: 800px; height: 560px; color: #eee; }
 
   .topbar { text-align: center; padding: 26px 0 6px; }
-  .clinic { color: #cfcfcf; font-size: 14px; font-weight: 600; letter-spacing: 0.3px; }
-  .timer { color: #6f6f6f; font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .clinic { color: #e0e0e0; font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+  .timer { color: #aaaaaa; font-size: 13px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
   .stage { display: flex; justify-content: center; align-items: flex-start; gap: 90px; margin-top: 70px; }
   .person { text-align: center; }
@@ -27,12 +28,13 @@
     box-shadow: 0 0 0 6px rgba(61,220,132,0.15), 0 0 28px rgba(61,220,132,0.45);
     transform: scale(1.08);
   }
-  .person:not(.active) { opacity: 0.45; }
-  .person:not(.active) .avatar { filter: grayscale(35%); }
+  .person:not(.active) .avatar { filter: grayscale(45%) brightness(0.6); }
 
-  .name { margin-top: 14px; font-size: 15px; font-weight: 600; color: #ccc; }
-  .role { font-size: 12px; color: #777; margin-top: 2px; }
+  .name { margin-top: 14px; font-size: 16px; font-weight: 700; color: #ddd; }
+  .role { font-size: 13px; color: #aaaaaa; margin-top: 2px; }
   .person.active .name { color: #fff; }
+  .person:not(.active) .name { color: #888; }
+  .person:not(.active) .role { color: #666; }
 
   .wave { display: flex; gap: 3px; justify-content: center; margin-top: 10px; height: 14px; visibility: hidden; }
   .wave span { width: 3px; background: #3ddc84; border-radius: 2px; animation: bounce 0.9s infinite ease-in-out; }
@@ -47,7 +49,7 @@
 
   .caption-wrap { margin-top: 80px; padding: 0 90px; text-align: center; min-height: 110px; }
   .caption {
-    font-size: 22px; line-height: 1.5; color: #f3f3f3; font-weight: 500;
+    font-size: 25px; line-height: 1.5; color: #ffffff; font-weight: 600;
   }
 
 </style>
